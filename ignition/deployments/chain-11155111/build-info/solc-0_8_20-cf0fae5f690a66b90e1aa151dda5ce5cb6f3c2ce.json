@@ -1,0 +1,39 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_20-cf0fae5f690a66b90e1aa151dda5ce5cb6f3c2ce",
+  "solcVersion": "0.8.20",
+  "solcLongVersion": "0.8.20+commit.a1b79de6",
+  "userSourceNameMap": {
+    "contracts/RedPacket.sol": "project/contracts/RedPacket.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "shanghai",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode",
+            "evm.deployedBytecode",
+            "evm.methodIdentifiers",
+            "metadata"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/RedPacket.sol": {
+        "content": "// SPDX-License-Identifier: UNLICENSED\npragma solidity ^0.8.20;\n\ncontract RedPacket {\n  // 合约创建者，immutable关键字表示这个变量只能在构造函数中设置一次，之后不能修改\n  address public immutable owner;\n  // 红包创建者\n  address public creator; // 红包的创建者\n  uint256 public totalAmount; // 红包总金额\n  uint256 public remainingAmount; // 红包剩余金额\n  uint256 public totalCount; // 红包总数\n  uint256 public remainingCount; // 红包剩余量\n  uint256 public createTime; // 时间戳\n\n  bool public redPacketExists; // 红包是否创建\n\n  struct ClaimRecord {\n    address claimer; // 领取人\n    uint256 amount; // 领取金额\n    uint256 timestamp; // 时间戳\n  }\n\n  // 抢红包记录\n  ClaimRecord[] public claimRecords;\n\n  // 记录用户是否抢过钱包\n  mapping(address => bool) hasClaimed;\n\n  // 红包创建事件\n  event RedPacketCreated(\n    address indexed creator,\n    uint256 totalAmount,\n    uint256 totalCount\n  );\n\n  // 抢红包记录\n  event RedPacketClaimed(\n    address indexed claimer,\n    uint256 amount,\n    uint256 remainingCount\n  );\n\n  constructor() {\n    owner = msg.sender;\n  }\n\n  //创建红包\n  function createRedPacket(uint256 _count) external payable {\n    require(msg.value > 0, \"The red packet amount must be greater than 0\");\n    require(_count > 0, \"The number of claim must be greater than 0\");\n\n    creator = msg.sender; // 红包的创建者\n    totalAmount = msg.value; // 红包总金额\n    remainingAmount = msg.value; // 红包剩余金额\n    totalCount = _count; // 红包总数\n    remainingCount = _count; // 红包剩余量\n    createTime = block.timestamp; // 时间戳\n\n    redPacketExists = true;\n\n    emit RedPacketCreated(\n      msg.sender,\n      msg.value,\n      _count\n    );\n  }\n\n  // 抢红包\n  function claimRedPacket() external {\n    require(!hasClaimed[msg.sender], \"You have already grabbed the red packet.\");\n\n    uint256 claimAmount = _calculateClaimAmount();\n\n    remainingAmount -= claimAmount;\n    remainingCount--;\n\n    hasClaimed[msg.sender] = true;\n\n    claimRecords.push(ClaimRecord({\n      claimer: msg.sender,\n      amount: claimAmount,\n      timestamp: block.timestamp\n    }));\n\n    emit RedPacketClaimed(\n      msg.sender,\n      claimAmount,\n      remainingCount\n    );\n\n\n    (bool success, ) = payable(msg.sender).call{value: claimAmount}(\"\");\n    require(success, \"Transfer failed\");\n  }\n\n  // 生成一个红包的随机数\n  function _calculateClaimAmount() internal view returns(uint256) {\n    if (remainingCount == 1) {\n      return remainingAmount;\n    }\n    uint256 seed = uint256(\n      keccak256(\n        abi.encodePacked(\n          block.timestamp,\n          block.prevrandao,\n          msg.sender,\n          remainingCount\n        )\n      )\n    );\n\n    uint256 maxAmount = remainingAmount * 2 / remainingCount;\n    if (maxAmount > remainingCount) {\n      maxAmount = remainingCount;\n    }\n\n    uint256 claimAmount = (seed % maxAmount) + 1;\n    if (claimAmount > remainingAmount) {\n      claimAmount = remainingAmount;\n    }\n    \n    return claimAmount;\n  }\n\n  function getRedPacketInfo() external view returns (\n    address _creator,\n    uint256 _totalAmount,\n    uint256 _remainingAmount,\n    uint256 _totalCount,\n    uint256 _remainingCount,\n    uint256 _createTime\n  ) {\n\n    return (\n      creator,\n      totalAmount,\n      remainingAmount,\n      totalCount,\n      remainingCount,\n      createTime\n    );\n  }\n\n  function getRedPacketRemainingCount() external view returns (uint256) {\n    require(redPacketExists, \"Red packet not created\");\n    return remainingCount;\n  }\n\n  function getRedPacketBalance() external view returns (uint256) {\n    require(redPacketExists, \"Red packet not created\");\n    return remainingAmount;\n  }\n\n  function getClaimRecords() external view returns (ClaimRecord[] memory)  {\n    require(redPacketExists, \"Red packet not created\");\n    return claimRecords;\n  }\n\n  function hasUserClaimed(address _user) external view returns (bool) {\n    require(redPacketExists, \"Red packet not created\");\n    return hasClaimed[_user];\n  }\n}\n"
+      }
+    }
+  }
+}
